@@ -1,0 +1,24 @@
+{
+    "name": "魔阴身士卒",
+    "hp": 500,
+    "atk": 60,
+    "defense": 30,
+    "speed": 90,
+    "element": "物理",
+    "max_energy": 120,
+    "toughness": 15,
+    "weaknesses": ["火", "雷"],
+    "ai_type": "random",
+    "skills": [
+        {
+            "name": "挥砍",
+            "type": "NORMAL",
+            "element": "物理",
+            "multiplier": 1.0,
+            "toughness_damage": 2,
+            "energy_gain": 20,
+            "target_type": "SINGLE_ENEMY",
+            "effects": []
+        }
+    ]
+}

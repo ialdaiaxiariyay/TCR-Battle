@@ -1,0 +1,8 @@
+{
+    "name": "快枪手的野穗毡帽",
+    "type": "HEAD",
+    "set_name": "MUSKETEER",
+    "main_stat": {"hp": 419},
+    "sub_stats": [{"atk": 48}, {"speed": 4}],
+    "level": 15
+}

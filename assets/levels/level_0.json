@@ -1,0 +1,9 @@
+{
+    "name": "雅利洛-Ⅵ 边缘通道",
+    "enemies": [
+        { "id": "mara_struck_soldier", "hp": 800, "atk": 60 },
+        "mara_struck_soldier",
+        { "id": "mara_struck_soldier", "hp": 800, "atk": 60 }
+    ],
+    "exp_reward": 200
+}

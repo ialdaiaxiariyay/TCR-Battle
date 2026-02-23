@@ -1,0 +1,56 @@
+{
+    "name": "三月七",
+    "hp": 320,
+    "atk": 38,
+    "defense": 45,
+    "speed": 98,
+    "element": "冰",
+    "max_energy": 110,
+    "skills": [
+        {
+            "name": "普攻",
+            "type": "NORMAL",
+            "element": "冰",
+            "multiplier": 1,
+            "toughness_damage": 2,
+            "energy_gain": 20,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        },
+        {
+            "name": "护盾",
+            "type": "SKILL",
+            "element": "冰",
+            "multiplier": 0,
+            "toughness_damage": 0,
+            "energy_gain": 20,
+            "cost_skill_point": 1,
+            "target_type": "SINGLE_ALLY",
+            "effects": [
+                {
+                    "effect_type": "HEAL",
+                    "name": "治疗",
+                    "effect_class": "HEAL_OVER_TIME",
+                    "duration": 1,
+                    "value": 50,
+                    "target": "TARGET"
+                }
+            ]
+        },
+        {
+            "name": "终结技",
+            "type": "ULTIMATE",
+            "element": "冰",
+            "multiplier": 2,
+            "toughness_damage": 4,
+            "energy_gain": 0,
+            "cost_energy": 110,
+            "target_type": "ALL_ENEMIES",
+            "effects": [
+
+            ]
+        }
+    ]
+}

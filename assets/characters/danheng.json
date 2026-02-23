@@ -1,0 +1,56 @@
+{
+    "name": "丹恒",
+    "hp": 280,
+    "atk": 52,
+    "defense": 25,
+    "speed": 110,
+    "element": "风",
+    "max_energy": 100,
+    "skills": [
+        {
+            "name": "普攻",
+            "type": "NORMAL",
+            "element": "风",
+            "multiplier": 1,
+            "toughness_damage": 2,
+            "energy_gain": 20,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        },
+        {
+            "name": "战技",
+            "type": "SKILL",
+            "element": "风",
+            "multiplier": 1.5,
+            "toughness_damage": 3,
+            "energy_gain": 30,
+            "cost_skill_point": 1,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+                {
+                    "effect_type": "BURN",
+                    "name": "灼烧",
+                    "effect_class": "DOT",
+                    "duration": 3,
+                    "value": 15,
+                    "target": "TARGET"
+                }
+            ]
+        },
+        {
+            "name": "终结技",
+            "type": "ULTIMATE",
+            "element": "风",
+            "multiplier": 2.5,
+            "toughness_damage": 5,
+            "energy_gain": 0,
+            "cost_energy": 100,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        }
+    ]
+}

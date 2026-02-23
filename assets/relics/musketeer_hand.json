@@ -1,0 +1,8 @@
+{
+    "name": "快枪手的手套",
+    "type": "HAND",
+    "set_name": "MUSKETEER",
+    "main_stat": {"atk": 352},
+    "sub_stats": [{"defense": 42}],
+    "level": 15
+}

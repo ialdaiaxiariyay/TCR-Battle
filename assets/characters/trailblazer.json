@@ -1,0 +1,57 @@
+{
+    "name": "开拓者",
+    "hp": 350,
+    "atk": 45,
+    "defense": 30,
+    "speed": 102,
+    "element": "物理",
+    "max_energy": 120,
+    "skills": [
+        {
+            "name": "普攻",
+            "type": "NORMAL",
+            "element": "物理",
+            "multiplier": 1,
+            "toughness_damage": 2,
+            "energy_gain": 20,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        },
+        {
+            "name": "战技",
+            "type": "SKILL",
+            "element": "物理",
+            "multiplier": 1.5,
+            "toughness_damage": 3,
+            "energy_gain": 30,
+            "cost_skill_point": 1,
+            "target_type": "SINGLE_ENEMY",
+            "skill_point_gain": 2,
+            "effects": [
+                {
+                    "effect_type": "ATK_BUFF",
+                    "name": "攻击提升",
+                    "effect_class": "BUFF",
+                    "duration": 2,
+                    "value": 30,
+                    "target": "SELF"
+                }
+            ]
+        },
+        {
+            "name": "终结技",
+            "type": "ULTIMATE",
+            "element": "物理",
+            "multiplier": 2.5,
+            "toughness_damage": 5,
+            "energy_gain": 0,
+            "cost_energy": 120,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        }
+    ]
+}

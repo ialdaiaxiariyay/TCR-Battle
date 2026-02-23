@@ -1,0 +1,79 @@
+{
+    "name": "布洛妮娅",
+    "hp": 300,
+    "atk": 40,
+    "defense": 35,
+    "speed": 116,
+    "element": "风",
+    "max_energy": 120,
+    "skills": [
+        {
+            "name": "普攻",
+            "type": "NORMAL",
+            "element": "风",
+            "multiplier": 1,
+            "toughness_damage": 2,
+            "energy_gain": 20,
+            "target_type": "SINGLE_ENEMY",
+            "effects": [
+
+            ]
+        },
+        {
+            "name": "战技",
+            "type": "SKILL",
+            "element": "风",
+            "multiplier": 0,
+            "toughness_damage": 0,
+            "energy_gain": 30,
+            "cost_skill_point": 1,
+            "target_type": "SINGLE_ALLY",
+            "effects": [
+                {
+                    "effect_type": "ADVANCE",
+                    "name": "拉条",
+                    "effect_class": "BUFF",
+                    "duration": 1,
+                    "value": 1,
+                    "target": "TARGET"
+                },
+                {
+                    "effect_type": "SPEED_DOWN",
+                    "name": "疲惫",
+                    "effect_class": "DEBUFF",
+                    "duration": 1,
+                    "value": 50,
+                    "target": "SELF"
+                },
+                {
+                    "effect_type": "ATK_BUFF",
+                    "name": "攻击提升",
+                    "effect_class": "BUFF",
+                    "duration": 2,
+                    "value": 25,
+                    "target": "TARGET"
+                }
+            ]
+        },
+        {
+            "name": "终结技",
+            "type": "ULTIMATE",
+            "element": "风",
+            "multiplier": 2,
+            "toughness_damage": 4,
+            "energy_gain": 0,
+            "cost_energy": 120,
+            "target_type": "ALL_ENEMIES",
+            "effects": [
+                {
+                    "effect_type": "DELAY",
+                    "name": "推条",
+                    "effect_class": "DEBUFF",
+                    "duration": 1,
+                    "value": 0.2,
+                    "target": "TARGET"
+                }
+            ]
+        }
+    ]
+}

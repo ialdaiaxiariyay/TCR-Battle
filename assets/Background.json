@@ -1,0 +1,10 @@
+{
+    "menu": "menu_bg.png",
+    "character_select": "char_select_bg.png",
+    "equipment": "equipment_bg.png",
+    "battle_result": "result_bg.png",
+    "battle": {
+        "level_0": "battle.png",
+        "level_0_copy": "battle.png"
+    }
+}
