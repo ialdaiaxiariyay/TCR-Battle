@@ -1,11 +1,13 @@
 import pygame
-import json
-import os
 from typing import TYPE_CHECKING, List, Optional
-from models.equipment import SET_BONUSES, RelicSet
 from models.character import PlayerCharacter
-from models.equipment import LightCone, Relic, RelicType, RelicSet
-from utils.config_loader import load_all_light_cones, load_all_relics
+from models.equipment import LightCone, Relic, RelicType, RelicSet, SET_BONUSES
+
+try:
+    from pypinyin import lazy_pinyin
+except ImportError:
+    def lazy_pinyin(s):
+        return [s]
 
 if TYPE_CHECKING:
     from main import Game
@@ -17,51 +19,64 @@ class EquipmentScene:
         self.font = self.game.resource_mgr.get_font("lolita")
         self.small_font = self.game.resource_mgr.get_font("lolita", 18)
 
-        # 加载所有可用装备（从JSON）
-        self.all_light_cones = self._load_light_cones()
-        self.all_relics = self._load_relics()
-
-        # 当前选中的角色索引
         self.selected_char_index = 0
-        # 当前选中的槽位（0=光锥，1~6=六个遗器部位）
         self.selected_slot = 0
-        # 状态：'main' 或 'selecting'
         self.state = "main"
-        # 当 state='selecting' 时，保存当前可选的装备列表和标题
         self.selecting_list = []
+        self.filtered_items = []
         self.selecting_title = ""
         self.selecting_index = 0
+        self.scroll_offset = 0
+        self.items_per_page = 8
+        self.filter_text = ""
+        self.filter_set = None
+        self.filter_type = None
 
-        # 提示消息
         self.message = ""
         self.message_timer = 0
 
-    def _load_light_cones(self) -> List[LightCone]:
-        data = load_all_light_cones()
-        cones = []
-        for cone_id, info in data.items():
-            cone = LightCone.from_dict(info)
-            cones.append(cone)
-        return cones
-
-    def _load_relics(self) -> List[Relic]:
-        data = load_all_relics()
-        relics = []
-        for relic_id, info in data.items():
-            relic = Relic.from_dict(info)
-            relics.append(relic)
-        return relics
+    def refresh_filter(self):
+        if not self.selecting_list:
+            self.filtered_items = []
+            return
+        filtered = []
+        for item in self.selecting_list:
+            if item is None:
+                filtered.append(item)
+            else:
+                name = item.name.lower()
+                filter_lower = self.filter_text.lower()
+                if filter_lower in name:
+                    filtered.append(item)
+                else:
+                    name_pinyin = ''.join(lazy_pinyin(item.name)).lower()
+                    if filter_lower in name_pinyin:
+                        filtered.append(item)
+        self.filtered_items = filtered
+        if self.selecting_index >= len(self.filtered_items):
+            self.selecting_index = max(0, len(self.filtered_items)-1)
+        self.scroll_offset = max(0, min(self.scroll_offset, len(self.filtered_items)-self.items_per_page))
 
     def handle_events(self, events):
         for event in events:
             action = self.game.input_handler.handle_event(event)
-            if not action:
-                continue
+            if action:
+                # 动作处理
+                if self.state == "main":
+                    self._handle_main_state(action)
+                elif self.state == "selecting":
+                    self._handle_selecting_state(action)
+                continue  # 动作后跳过文本
 
-            if self.state == "main":
-                self._handle_main_state(action)
-            elif self.state == "selecting":
-                self._handle_selecting_state(action)
+            # 文本输入
+            text_result = self.game.input_handler.get_text_char(event)
+            if self.state == "selecting":
+                if text_result == "__BACKSPACE__":
+                    self.filter_text = self.filter_text[:-1]
+                    self.refresh_filter()
+                elif text_result is not None:
+                    self.filter_text += text_result
+                    self.refresh_filter()
 
     def _handle_main_state(self, action):
         if action == 'LEFT':
@@ -72,41 +87,55 @@ class EquipmentScene:
             self.selected_slot = (self.selected_slot - 1) % 7
         elif action == 'DOWN':
             self.selected_slot = (self.selected_slot + 1) % 7
-        elif action == 'CONFIRM':   # Z 进入选择列表
+        elif action == 'CONFIRM':
             self._enter_slot_selection()
-        elif action == 'TOGGLE':     # 空格保存并进入关卡
+        elif action == 'TOGGLE':
             self.game.save_team(self.team)
             self.game.goto_level_select(self.team)
-        elif action in ('CANCEL', 'MENU'):  # X 返回角色选择
+        elif action in ('CANCEL', 'MENU'):
             self.game.goto_character_select()
+        elif action == 'Bag':
+            self.game.goto_bag()
 
     def _enter_slot_selection(self):
         char = self.team[self.selected_char_index]
-        if self.selected_slot == 0:   # 光锥
-            self.selecting_list = [None] + self.all_light_cones
+        if self.selected_slot == 0:
+            all_available = self.game.bag.light_cones[:]
+            self.selecting_list = [None] + all_available
             self.selecting_title = "选择光锥"
         else:
-            slot_index = self.selected_slot - 1   # 0~5
+            slot_index = self.selected_slot - 1
             relic_types = [
                 RelicType.HEAD, RelicType.HAND, RelicType.BODY,
                 RelicType.FEET, RelicType.PLANAR_SPHERE, RelicType.LINK_ROPE
             ]
             target_type = relic_types[slot_index]
-            self.selecting_list = [None] + [r for r in self.all_relics if r.type == target_type]
+            all_available = [r for r in self.game.bag.relics if r.type == target_type]
+            self.selecting_list = [None] + all_available
             self.selecting_title = f"选择 {target_type.value}"
+
+        self.filter_text = ""
+        self.refresh_filter()
         self.selecting_index = 0
+        self.scroll_offset = 0
         self.state = "selecting"
 
     def _handle_selecting_state(self, action):
-        visible_count = 8
+        visible_count = self.items_per_page
         if action == 'UP':
-            self.selecting_index = (self.selecting_index - 1) % len(self.selecting_list)
+            self.selecting_index = (self.selecting_index - 1) % len(self.filtered_items)
+            if self.selecting_index < self.scroll_offset:
+                self.scroll_offset = self.selecting_index
         elif action == 'DOWN':
-            self.selecting_index = (self.selecting_index + 1) % len(self.selecting_list)
+            self.selecting_index = (self.selecting_index + 1) % len(self.filtered_items)
+            if self.selecting_index >= self.scroll_offset + visible_count:
+                self.scroll_offset = self.selecting_index - visible_count + 1
         elif action == 'LEFT':
-            self.selecting_index = (self.selecting_index - visible_count) % len(self.selecting_list)
+            self.selecting_index = (self.selecting_index - visible_count) % len(self.filtered_items)
+            self.scroll_offset = max(0, min(self.selecting_index, len(self.filtered_items)-visible_count))
         elif action == 'RIGHT':
-            self.selecting_index = (self.selecting_index + visible_count) % len(self.selecting_list)
+            self.selecting_index = (self.selecting_index + visible_count) % len(self.filtered_items)
+            self.scroll_offset = max(0, min(self.selecting_index, len(self.filtered_items)-visible_count))
         elif action == 'CONFIRM':
             self._apply_selected_equipment()
             self.state = "main"
@@ -115,7 +144,29 @@ class EquipmentScene:
 
     def _apply_selected_equipment(self):
         char = self.team[self.selected_char_index]
-        selected_item = self.selecting_list[self.selecting_index]
+        selected_item = self.filtered_items[self.selecting_index]
+
+        if self.selected_slot == 0:
+            old_item = char.equipment_mgr.light_cone
+        else:
+            slot_idx = self.selected_slot - 1
+            old_item = char.equipment_mgr.relics[slot_idx]
+
+        if selected_item == old_item:
+            return
+
+        if old_item is not None:
+            if isinstance(old_item, LightCone):
+                self.game.bag.add_light_cone(old_item)
+            else:
+                self.game.bag.add_relic(old_item)
+
+        if selected_item is not None:
+            if isinstance(selected_item, LightCone):
+                self.game.bag.remove_light_cone(selected_item)
+            else:
+                self.game.bag.remove_relic(selected_item)
+
         if self.selected_slot == 0:
             char.equip_light_cone(selected_item)
             self.message = f"{char.name} 装备光锥: {selected_item.name if selected_item else '无'}"
@@ -123,6 +174,8 @@ class EquipmentScene:
             slot_idx = self.selected_slot - 1
             char.equip_relic(selected_item, slot_idx)
             self.message = f"{char.name} 装备 {selected_item.name if selected_item else '无'}"
+
+        self.game.save_bag()
         self.message_timer = 2.0
 
     def update(self, dt):
@@ -156,7 +209,6 @@ class EquipmentScene:
                 True, (100, 255, 100))
             screen.blit(bonus_text, (400, 130))
 
-            # 装备列表（七个槽位：光锥 + 六个遗器）
             slots = ["光锥"] + [t.value for t in [RelicType.HEAD, RelicType.HAND, RelicType.BODY,
                                                 RelicType.FEET, RelicType.PLANAR_SPHERE, RelicType.LINK_ROPE]]
             y_slot = 200
@@ -171,7 +223,6 @@ class EquipmentScene:
                 screen.blit(text, (400, y_slot))
                 y_slot += 35
 
-            # 套装信息
             set_info = []
             for set_name, count in char.equipment_mgr.set_counts.items():
                 if count >= 2:
@@ -180,13 +231,11 @@ class EquipmentScene:
                 set_text = self.small_font.render("套装: " + " | ".join(set_info), True, (200, 200, 0))
                 screen.blit(set_text, (400, y_slot + 10))
 
-        # 底部提示
         tip = self.small_font.render(
             "←/→ 切换角色  ↑/↓ 选择槽位  Z 更换  X 返回选人  空格 保存并进入关卡",
             True, (180, 180, 180))
         screen.blit(tip, (250, 650))
 
-        # 临时消息
         if self.message and self.message_timer > 0:
             msg_surf = self.font.render(self.message, True, (255, 255, 100))
             screen.blit(msg_surf, (500, 550))
@@ -205,15 +254,17 @@ class EquipmentScene:
             title_surf = self.font.render(self.selecting_title, True, (255, 255, 0))
             screen.blit(title_surf, (list_x + 10, list_y + 10))
 
-            visible_count = 8
-            total = len(self.selecting_list)
-            start_idx = max(0, min(self.selecting_index - visible_count // 2, total - visible_count))
-            start_idx = max(0, start_idx)
+            filter_surf = self.small_font.render(f"过滤: {self.filter_text}", True, (200, 200, 200))
+            screen.blit(filter_surf, (list_x + 10, list_y + 30))
+
+            visible_count = self.items_per_page
+            total = len(self.filtered_items)
+            start_idx = max(0, min(self.scroll_offset, total - visible_count))
             end_idx = min(total, start_idx + visible_count)
 
             for i in range(start_idx, end_idx):
-                item = self.selecting_list[i]
-                y_pos = list_y + 50 + (i - start_idx) * 30
+                item = self.filtered_items[i]
+                y_pos = list_y + 70 + (i - start_idx) * 30
                 if i == self.selecting_index:
                     pygame.draw.rect(screen, (80, 80, 120), (list_x + 5, y_pos - 2, list_width - 10, 28))
 
@@ -225,95 +276,74 @@ class EquipmentScene:
                 item_surf = self.small_font.render(name, True, color)
                 screen.blit(item_surf, (list_x + 15, y_pos))
 
-            # 显示选中装备详情
-            selected_item = self.selecting_list[self.selecting_index]
-            if selected_item is not None:
-                detail_x = list_x + 10
-                detail_y = list_y + list_height + 20
-                if isinstance(selected_item, LightCone):
-                    # 光锥详情
-                    lines = [
-                        f"基础: HP+{selected_item.base_hp}  ATK+{selected_item.base_atk}  DEF+{selected_item.base_def}",
-                        f"加成: HP{selected_item.hp_bonus*100:.0f}%  ATK{selected_item.atk_bonus*100:.0f}%  DEF{selected_item.def_bonus*100:.0f}%",
-                        f"技能: {selected_item.skill_description}"
-                    ]
-                else:
-                    # 遗器详情
-                    main_parts = []
-                    if selected_item.main_stat.hp:
-                        main_parts.append(f"HP+{selected_item.main_stat.hp}")
-                    if selected_item.main_stat.atk:
-                        main_parts.append(f"ATK+{selected_item.main_stat.atk}")
-                    if selected_item.main_stat.defense:
-                        main_parts.append(f"DEF+{selected_item.main_stat.defense}")
-                    if selected_item.main_stat.speed:
-                        main_parts.append(f"SPD+{selected_item.main_stat.speed}")
+            if self.filtered_items and 0 <= self.selecting_index < len(self.filtered_items):
+                selected_item = self.filtered_items[self.selecting_index]
+                if selected_item is not None:
+                    detail_x = list_x + 10
+                    detail_y = list_y + list_height + 20
+                    if isinstance(selected_item, LightCone):
+                        lines = [
+                            f"基础: HP+{selected_item.base_hp}  ATK+{selected_item.base_atk}  DEF+{selected_item.base_def}",
+                            f"加成: HP{selected_item.hp_bonus*100:.0f}%  ATK{selected_item.atk_bonus*100:.0f}%  DEF{selected_item.def_bonus*100:.0f}%",
+                            f"技能: {selected_item.skill_description}"
+                        ]
+                    else:
+                        main_parts = []
+                        if selected_item.main_stat.hp:
+                            main_parts.append(f"HP+{selected_item.main_stat.hp}")
+                        if selected_item.main_stat.atk:
+                            main_parts.append(f"ATK+{selected_item.main_stat.atk}")
+                        if selected_item.main_stat.defense:
+                            main_parts.append(f"DEF+{selected_item.main_stat.defense}")
+                        if selected_item.main_stat.speed:
+                            main_parts.append(f"SPD+{selected_item.main_stat.speed}")
 
-                    sub_parts = []
-                    for sub in selected_item.sub_stats:
-                        if sub.hp:
-                            sub_parts.append(f"HP+{sub.hp}")
-                        if sub.atk:
-                            sub_parts.append(f"ATK+{sub.atk}")
-                        if sub.defense:
-                            sub_parts.append(f"DEF+{sub.defense}")
-                        if sub.speed:
-                            sub_parts.append(f"SPD+{sub.speed}")
+                        sub_parts = []
+                        for sub in selected_item.sub_stats:
+                            if sub.hp:
+                                sub_parts.append(f"HP+{sub.hp}")
+                            if sub.atk:
+                                sub_parts.append(f"ATK+{sub.atk}")
+                            if sub.defense:
+                                sub_parts.append(f"DEF+{sub.defense}")
+                            if sub.speed:
+                                sub_parts.append(f"SPD+{sub.speed}")
 
-                    lines = [
-                        f"主词条: {' '.join(main_parts)}",
-                        f"副词条: {' '.join(sub_parts)}" if sub_parts else "副词条: 无",
-                        f"套装: {selected_item.set_name.value}  等级: {selected_item.level}"
-                    ]
+                        lines = [
+                            f"主词条: {' '.join(main_parts)}",
+                            f"副词条: {' '.join(sub_parts)}" if sub_parts else "副词条: 无",
+                            f"套装: {selected_item.set_name.value}  等级: {selected_item.level}"
+                        ]
 
-                    # 添加套装效果显示
-                    from models.equipment import SET_BONUSES, RelicSet
-                    if selected_item.set_name != RelicSet.NONE:
-                        bonuses = SET_BONUSES.get(selected_item.set_name, {})
-                        effect_lines = []
-                        if 2 in bonuses:
-                            bonus = bonuses[2]
-                            parts = []
-                            if bonus.atk:
-                                if isinstance(bonus.atk, float):
-                                    parts.append(f"攻击+{bonus.atk*100:.0f}%")
-                                else:
-                                    parts.append(f"攻击+{bonus.atk}")
-                            if bonus.speed:
-                                parts.append(f"速度+{bonus.speed}")
-                            if bonus.hp:
-                                parts.append(f"生命+{bonus.hp}")
-                            if bonus.defense:
-                                parts.append(f"防御+{bonus.defense}")
-                            if parts:
-                                effect_lines.append("2件: " + " ".join(parts))
-                        if 4 in bonuses:
-                            bonus = bonuses[4]
-                            parts = []
-                            if bonus.atk:
-                                if isinstance(bonus.atk, float):
-                                    parts.append(f"攻击+{bonus.atk*100:.0f}%")
-                                else:
-                                    parts.append(f"攻击+{bonus.atk}")
-                            if bonus.speed:
-                                parts.append(f"速度+{bonus.speed}")
-                            if bonus.hp:
-                                parts.append(f"生命+{bonus.hp}")
-                            if bonus.defense:
-                                parts.append(f"防御+{bonus.defense}")
-                            if parts:
-                                effect_lines.append("4件: " + " ".join(parts))
-                        if effect_lines:
-                            lines.append("套装效果: " + " | ".join(effect_lines))
+                        if selected_item.set_name != RelicSet.NONE:
+                            bonuses = SET_BONUSES.get(selected_item.set_name, [])
+                            effect_lines = []
+                            grouped = {}
+                            for bonus in bonuses:
+                                grouped.setdefault(bonus.required_pieces, []).append(bonus)
+                            for pieces in sorted(grouped.keys()):
+                                desc_parts = []
+                                for bonus in grouped[pieces]:
+                                    if bonus.effect_type == "atk_percent":
+                                        desc_parts.append(f"攻击+{bonus.value*100:.0f}%")
+                                    elif bonus.effect_type == "speed_up":
+                                        desc_parts.append(f"速度+{bonus.value}")
+                                    elif bonus.effect_type == "hp_percent":
+                                        desc_parts.append(f"生命+{bonus.value*100:.0f}%")
+                                    elif bonus.effect_type == "def_percent":
+                                        desc_parts.append(f"防御+{bonus.value*100:.0f}%")
+                                if desc_parts:
+                                    effect_lines.append(f"{pieces}件: " + " ".join(desc_parts))
+                            if effect_lines:
+                                lines.append("套装效果: " + " | ".join(effect_lines))
+                            else:
+                                lines.append("套装效果: 无")
                         else:
                             lines.append("套装效果: 无")
-                    else:
-                        lines.append("套装效果: 无")
 
-                # 绘制所有详情行
-                for i, line in enumerate(lines):
-                    detail_surf = self.small_font.render(line, True, (200, 200, 200))
-                    screen.blit(detail_surf, (detail_x, detail_y + i * 20))
+                    for i, line in enumerate(lines):
+                        detail_surf = self.small_font.render(line, True, (200, 200, 200))
+                        screen.blit(detail_surf, (detail_x, detail_y + i * 20))
 
-            tip2 = self.small_font.render("↑/↓ 选择  ←/→ 翻页  Z 确认  X 取消", True, (180, 180, 180))
-            screen.blit(tip2, (list_x + 150, list_y + list_height - 30))
+            tip2 = self.small_font.render("↑/↓ 选择  ←/→ 翻页  输入文字过滤  Z 确认  X 取消", True, (180, 180, 180))
+            screen.blit(tip2, (list_x + 100, list_y + list_height - 30))

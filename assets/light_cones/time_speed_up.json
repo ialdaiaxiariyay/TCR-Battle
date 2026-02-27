@@ -1,0 +1,33 @@
+{
+  "name": "时间·加速",
+  "base_hp": 100,
+  "base_atk": 50,
+  "base_def": 30,
+  "hp_bonus": 0.05,
+  "atk_bonus": 0.08,
+  "def_bonus": 0.03,
+  "skill_description": "施放战技后速度提升10%",
+  "skills": [
+    {
+      "trigger": "on_skill_use",
+      "effect_type": "speed_up",
+      "value": 10,
+      "target": "self",
+      "duration": 1,
+      "chance": 1.0
+    }
+  ],
+  "active_skill": {
+    "name": "光锥主动技",
+    "type": "SPECIAL",
+    "element": "PHYSICAL",
+    "multiplier": 1.0,
+    "toughness_damage": 10,
+    "energy_gain": 5,
+    "cost_skill_point": 0,
+    "cost_energy": 20,
+    "target_type": "SELF",
+    "effects": []
+  },
+  "refine_level": 1
+}

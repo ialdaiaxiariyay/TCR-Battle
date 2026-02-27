@@ -32,6 +32,9 @@ class CharacterSelectScene:
 
         # 初始确保选中角色可见
         self._ensure_selected_visible()
+        
+    def get_team(self):
+        return self.selected_team
 
     def _ensure_selected_visible(self):
         """调整 scroll_x 使得当前选中的角色完全显示在可视区域内"""

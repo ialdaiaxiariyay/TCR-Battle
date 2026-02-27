@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from main import Game
-    from models.character import PlayerCharacter
+    from models.character import PlayerCharacter, Character
 
 class BattleScene:
     def __init__(self, game: "Game", level_id, player_team: list["PlayerCharacter"]):
@@ -35,6 +35,7 @@ class BattleScene:
         # 从关卡配置获取经验奖励
         all_levels = load_all_levels("assets/levels")
         level_data = all_levels.get(level_id, {})
+        self.level_data = level_data
         self.exp_reward = level_data.get("exp_reward", 100)  # 默认100
 
         # ----- 行动条机制（周期/频率模型） -----
@@ -101,6 +102,11 @@ class BattleScene:
         turn_msgs = self.current_char.on_turn_start()
         for m in turn_msgs:
             self.add_message(m)
+                # 额外触发装备钩子
+        if hasattr(self.current_char, 'equipment_mgr') and self.current_char.equipment_mgr:
+            eq_msgs = self.current_char.equipment_mgr.trigger_hook("on_turn_start", self.current_char)
+            for msg in eq_msgs:
+                self.add_message(msg)
         # 如果角色在回合开始时死亡，清理并重新选择
         if not self.current_char.is_alive():
             self.remove_dead_characters()
@@ -109,6 +115,10 @@ class BattleScene:
     def finish_turn(self):
         """角色行动完毕后调用，重置行动值并准备下一个角色"""
         # 重置当前角色的行动值为新周期（基于当前速度）
+        if self.current_char and hasattr(self.current_char, 'equipment_mgr') and self.current_char.equipment_mgr:
+            eq_msgs = self.current_char.equipment_mgr.trigger_hook("on_turn_end", self.current_char)
+            for msg in eq_msgs:
+                self.add_message(msg)
         if self.current_char and self.current_char.is_alive():
             self.current_char.action_value = self.ACTION_CYCLE / self.current_char.speed
         self.state = "action"
@@ -196,10 +206,16 @@ class BattleScene:
             end_time = 150 + (self.current_round - 1) * 100
         return max(0, end_time - self.elapsed_time)
 
-    def use_skill(self, user, target, skill):
+    def use_skill(self, user: "PlayerCharacter", target:"Character", skill):
         result = skill.use(user, target)
         self.add_message(f"{user.name} 使用 {skill.name} 造成 {result['damage']} 伤害")
         self.total_damage_dealt += result['damage']
+
+        # 触发装备的 on_skill_use 钩子
+        if hasattr(user, 'equipment_mgr') and user.equipment_mgr:
+            msgs = user.equipment_mgr.trigger_hook("on_skill_use", user, target, skill)
+            for msg in msgs:
+                self.add_message(msg)
 
         # 添加受击动画（仅当目标存活且造成了伤害）
         if result['damage'] > 0 and target.is_alive():
@@ -553,6 +569,47 @@ class BattleScene:
         text_surf = self.font.render(char.name, True, name_color)
         screen.blit(text_surf, (x, y))
 
+    def _generate_drops(self) -> list:
+        """根据关卡配置生成掉落物品列表"""
+        drops = []
+        drop_config = self.level_data.get("drops", {})
+        if not drop_config:
+            return drops
+
+        # 光锥掉落
+        for lc_conf in drop_config.get("light_cones", []):
+            if random.random() < lc_conf.get("chance", 0):
+                from utils.config_loader import load_all_light_cones
+                from models.equipment import LightCone
+                all_cones = load_all_light_cones()
+                cone_data = all_cones.get(lc_conf["id"])
+                if cone_data:
+                    cone = LightCone.from_dict(cone_data)
+                    refine = random.randint(lc_conf.get("min_refine", 1), lc_conf.get("max_refine", 1))
+                    cone.refine_level = refine
+                    drops.append(cone)
+
+        # 遗器掉落
+        for relic_conf in drop_config.get("relics", []):
+            if random.random() < relic_conf.get("chance", 0):
+                from utils.config_loader import load_all_relics
+                from models.equipment import Relic
+                all_relics = load_all_relics()
+                # 如果指定了套装，筛选该套装的遗器
+                if "set" in relic_conf:
+                    candidates = [r for r in all_relics.values() if r.get("set_name") == relic_conf["set"]]
+                else:
+                    candidates = list(all_relics.values())
+                if candidates:
+                    relic_data = random.choice(candidates)
+                    relic = Relic.from_dict(relic_data)
+                    level = random.randint(relic_conf.get("min_level", 0), relic_conf.get("max_level", 0))
+                    for _ in range(level):
+                        relic.enhance()   # 强化至随机等级
+                    drops.append(relic)
+
+        return drops
+
     def update(self, dt):
 
         if self.paused:
@@ -599,7 +656,7 @@ class BattleScene:
                 "rounds": self.current_round,
                 "total_damage": self._calculate_total_damage(),
                 "exp_gained": self._calculate_exp_gain(result),
-                "items": []  # 留空
+                "drops": []  # 留空
             }
             if result == "victory":
                 # 完成关卡
@@ -612,6 +669,10 @@ class BattleScene:
                         if char.is_alive():
                             char.gain_exp(exp_per_char)
                 self.game.save_team(self.players)
+                drops = self._generate_drops()          # 调用新方法
+                if drops:
+                    self.game.add_drops_to_bag(drops)
+                    stats["drops"] = [item.name for item in drops]   # 记录名称用于显示
             self.game.goto_battle_result(result, self.players, stats)
             return
 

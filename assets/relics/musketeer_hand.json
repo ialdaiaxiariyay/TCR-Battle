@@ -2,7 +2,20 @@
     "name": "快枪手的手套",
     "type": "HAND",
     "set_name": "MUSKETEER",
-    "main_stat": {"atk": 352},
-    "sub_stats": [{"defense": 42}],
-    "level": 15
+    "main_stat": {
+        "hp": 100
+    },
+    "sub_stats": [
+        { "atk": 10 },
+        { "speed": 2 }
+    ],
+    "level": 0,
+    "special_effect": {
+        "trigger": "on_damage_dealt",
+        "effect_type": "burn",
+        "value": 50,
+        "target": "target",
+        "duration": 2,
+        "chance": 0.3
+    }
 }

@@ -68,7 +68,7 @@ def load_all_characters(directory="assets/characters"):
     return characters
 
 def load_all_light_cones(directory="assets/light_cones"):
-    """加载所有光锥，返回 {文件名: 数据} 字典"""
+    """加载所有光锥，返回 {文件名: 数据} 字典（原样返回 JSON 数据）"""
     cones = {}
     if not os.path.exists(directory):
         print(f"警告：光锥目录 {directory} 不存在")
@@ -102,3 +102,12 @@ def load_all_relics(directory="assets/relics"):
             except Exception as e:
                 print(f"加载遗器文件 {filename} 失败：{e}")
     return relics
+
+def load_set_bonuses(filepath="assets/config/set_bonuses.json"):
+    """加载套装效果配置，返回字典"""
+    import json
+    import os
+    if not os.path.exists(filepath):
+        return {}
+    with open(filepath, 'r', encoding='utf-8') as f:
+        return json.load(f)

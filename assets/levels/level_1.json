@@ -1,0 +1,17 @@
+{
+    "name": "雅利洛-Ⅵ 边缘通道",
+    "enemies": [
+        { "id": "mara_struck_soldier", "hp": 100, "atk": 60 },
+        "mara_struck_soldier",
+        { "id": "mara_struck_soldier", "hp": 100, "atk": 60 }
+    ],
+    "exp_reward": 200,
+    "drops": {
+        "light_cones": [
+            { "id": "time_speed_up", "chance": 1.0, "min_level": 0, "max_level": 3 }
+        ],
+        "relics": [
+            { "id": "musketeer_hand", "chance": 1.0, "min_level": 0, "max_level": 5 }
+        ]
+    }
+}

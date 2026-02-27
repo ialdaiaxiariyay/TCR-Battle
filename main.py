@@ -10,11 +10,15 @@ from scenes.equipment_scene import EquipmentScene
 from utils.resource_manager import ResourceManager
 from utils.input_handler import InputHandler
 from utils.background_manager import BackgroundManager
+from models.bag import Bag
+from models.equipment import LightCone, Relic, load_set_bonuses
+from scenes.bag_scene import BagScene
+from scenes.forge_scene import ForgeScene
+from scenes.synthesize_scene import SynthesizeScene
 
 class Game:
     def __init__(self):
         pygame.init()
-        pygame.key.set_repeat()
         self.input_handler = InputHandler()
         self.screen = pygame.display.set_mode((1280, 720))
         pygame.display.set_caption("星穹铁道 · 回合制战斗")
@@ -26,6 +30,9 @@ class Game:
         self.bg_mgr = BackgroundManager()
         self._all_light_cones = None
         self._all_relics = None
+        self.bag = Bag()  # 新增背包
+        self.load_bag()   # 加载背包存档
+        load_set_bonuses()
         try:
             icon = pygame.image.load("assets/icon.ico")  # 根据你的实际路径修改
             pygame.display.set_icon(icon)
@@ -33,6 +40,21 @@ class Game:
             print("null icon")
         self.load_progress()          # 加载关卡进度
         self.goto_menu()
+
+    def load_bag(self):
+        self.bag = Bag.load()
+
+    def save_bag(self):
+        self.bag.save()
+
+    def goto_bag(self):
+        self.current_scene = BagScene(self)
+
+    def goto_forge(self, item):
+        self.current_scene = ForgeScene(self, item)
+
+    def goto_synthesize(self):
+        self.current_scene = SynthesizeScene(self)
 
     def goto_menu(self):
         self.current_scene = MenuScene(self)
@@ -55,6 +77,14 @@ class Game:
 
     # ---------- 存档相关 ----------
     SAVE_FILE = "save/save.json"
+
+    def add_drops_to_bag(self, drops):
+        for item in drops:
+            if isinstance(item, LightCone):
+                self.bag.add_light_cone(item)
+            elif isinstance(item, Relic):
+                self.bag.add_relic(item)
+        self.save_bag()
 
     def _ensure_save_dir(self):
         """确保存档目录存在"""
@@ -211,6 +241,7 @@ class Game:
                 self.current_scene.draw(self.screen)
             pygame.display.flip()
         pygame.quit()
+        self.save_bag()
         sys.exit()
 
 if __name__ == "__main__":

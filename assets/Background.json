@@ -5,6 +5,6 @@
     "battle_result": "result_bg.png",
     "battle": {
         "level_0": "battle.png",
-        "level_0_copy": "battle.png"
+        "level_1": "battle.png"
     }
 }

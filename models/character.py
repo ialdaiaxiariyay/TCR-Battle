@@ -21,12 +21,12 @@ class Character:
         self.action_value = 0
         self.effects = []
         self.shield = 0
+        self.equipment_mgr = None   # 新增，默认为 None
 
     def _calculate_damage_taken(self, damage):
-        # 简单公式：damage - defense//2，最少1点
         return max(1, damage - self.defense // 2)
 
-    def take_damage(self, damage):
+    def take_damage(self, damage, attacker=None):
         if self.shield > 0:
             absorbed = min(self.shield, damage)
             self.shield -= absorbed
@@ -38,6 +38,11 @@ class Character:
         actual = self._calculate_damage_taken(damage)
         self.hp = max(0, self.hp - actual)
         self.energy = min(self.max_energy, self.energy + 10)
+
+        # 触发装备的 on_damage_taken 钩子（仅当有装备管理器时）
+        if self.equipment_mgr:
+            self.equipment_mgr.trigger_hook("on_damage_taken", self, actual, attacker)
+
         return actual
 
     def reduce_toughness(self, value, attacker_element=None):
@@ -46,6 +51,9 @@ class Character:
             if self.toughness == 0:
                 self.is_broken = True
                 self.energy += 5
+                # 触发装备的 on_weakness_break 钩子
+                if self.equipment_mgr:
+                    self.equipment_mgr.trigger_hook("on_weakness_break", self)
                 return True
         return False
 
@@ -57,18 +65,13 @@ class Character:
         for existing in self.effects:
             if existing.name == effect.name:
                 if existing.max_stack > 1:
-                    # 叠加层数
                     existing.stack = min(existing.max_stack, existing.stack + effect.stack)
-                    # 可选刷新持续时间
                     if effect.refresh_duration:
                         existing.duration = max(existing.duration, effect.duration)
                 else:
-                    # 单一效果：刷新持续时间
                     if effect.refresh_duration:
                         existing.duration = max(existing.duration, effect.duration)
-                return  # 已合并，不重复添加
-
-        # 没有同名效果，正常添加
+                return
         effect.apply(self)
         self.effects.append(effect)
 
@@ -86,9 +89,7 @@ class Character:
         messages = []
         to_remove = []
         for effect in self.effects:
-            # 如果效果有层数，tick 时根据层数计算伤害/治疗量
-            # 这里我们可以在 effect 的 on_tick 回调中自行处理，或者传递 stack 参数
-            msg, still_active = effect.tick()  # 回调内可访问 self.stack
+            msg, still_active = effect.tick()
             if msg:
                 messages.append(msg)
             if not still_active:
@@ -96,6 +97,11 @@ class Character:
         for effect in to_remove:
             self.remove_effect(effect)
             messages.append(f"{self.name} 的 {effect.name} 效果结束了")
+        # 触发装备钩子
+        if self.equipment_mgr:
+            eq_msgs = self.equipment_mgr.trigger_hook("on_turn_start", self)
+            for msg in eq_msgs:
+                messages.append(msg)
         return messages
 
 
@@ -184,19 +190,9 @@ class PlayerCharacter(Character):
     def recalc_stats(self):
         """重新计算装备加成后的最终属性"""
         total_mod = self.equipment_mgr.get_total_stat_modifier()
-        
-        # 计算新最大生命值
-        new_max_hp = self.base_hp + total_mod.hp
-        
-        # 调整当前生命值：不超过新最大生命值
-        if self.hp > new_max_hp:
-            self.hp = new_max_hp
-        
-        # 更新最大生命值
-        self.max_hp = new_max_hp
-        self.hp = new_max_hp 
-        
-        # 更新其他属性（攻击、防御、速度）
+        self.max_hp = self.base_hp + total_mod.hp
+        if self.hp > self.max_hp:
+            self.hp = self.max_hp
         self.atk = self.base_atk + total_mod.atk
         self.defense = self.base_def + total_mod.defense
         self.speed = self.base_speed + total_mod.speed
