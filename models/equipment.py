@@ -7,7 +7,16 @@ from enum import Enum
 
 if TYPE_CHECKING:
     from models.character import PlayerCharacter, Character
-    from models.equipment import RelicSet, RelicType, StatModifier, SetBonus, LightConeSkill, LightCone, Relic
+    from models.equipment import (
+        RelicSet,
+        RelicType,
+        StatModifier,
+        SetBonus,
+        LightConeSkill,
+        LightCone,
+        Relic,
+    )
+
 
 # ---------- 类型定义 ----------
 class RelicSet(Enum):
@@ -17,6 +26,7 @@ class RelicSet(Enum):
     THIEF = "盗匪荒漠的废土客"
     PASSERBY = "云无留迹的过客"
 
+
 class RelicType(Enum):
     HEAD = "头部"
     HAND = "手部"
@@ -25,10 +35,22 @@ class RelicType(Enum):
     PLANAR_SPHERE = "位面球"
     LINK_ROPE = "连接绳"
 
+
 class StatModifier:
     """属性修饰器，可累加"""
-    def __init__(self, hp=0, atk=0, defense=0, speed=0, crit_rate=0, crit_dmg=0,
-                 energy_regen=0, effect_hit=0, effect_res=0):
+
+    def __init__(
+        self,
+        hp=0,
+        atk=0,
+        defense=0,
+        speed=0,
+        crit_rate=0,
+        crit_dmg=0,
+        energy_regen=0,
+        effect_hit=0,
+        effect_res=0,
+    ):
         self.hp = hp
         self.atk = atk
         self.defense = defense
@@ -49,14 +71,22 @@ class StatModifier:
             crit_dmg=self.crit_dmg + other.crit_dmg,
             energy_regen=self.energy_regen + other.energy_regen,
             effect_hit=self.effect_hit + other.effect_hit,
-            effect_res=self.effect_res + other.effect_res
+            effect_res=self.effect_res + other.effect_res,
         )
+
 
 # ---------- 套装效果（动态触发）----------
 class SetBonus:
-    def __init__(self, required_pieces: int, trigger: str, effect_type: str,
-                 value: float, target: str = "self", duration: int = 0,
-                 chance: float = 1.0):
+    def __init__(
+        self,
+        required_pieces: int,
+        trigger: str,
+        effect_type: str,
+        value: float,
+        target: str = "self",
+        duration: int = 0,
+        chance: float = 1.0,
+    ):
         self.required_pieces = required_pieces
         self.trigger = trigger
         self.effect_type = effect_type
@@ -73,29 +103,37 @@ class SetBonus:
             "value": self.value,
             "target": self.target,
             "duration": self.duration,
-            "chance": self.chance
+            "chance": self.chance,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> "SetBonus":
         return cls(**data)
 
+
 # ---------- 光锥技能（被动）----------
 class LightConeSkill:
-    def __init__(self, trigger: str, effect_type: str, value: float,
-                 target: str = "self", duration: int = 0, chance: float = 1.0):
+    def __init__(
+        self,
+        trigger: str,
+        effect_type: str,
+        value: float,
+        target: str = "self",
+        duration: int = 0,
+        chance: float = 1.0,
+    ):
         self.trigger = trigger
         self.effect_type = effect_type
         self.value = value
         self.target = target
         self.duration = duration
         self.chance = chance
-        self.owner_cone: Optional["LightCone"] = None   # 所属光锥，用于获取精炼加成
+        self.owner_cone: Optional["LightCone"] = None  # 所属光锥，用于获取精炼加成
 
     def get_scaled_value(self) -> float:
-        """根据精炼等级缩放数值（假设每级提升10%）"""
+        """根据精炼等级缩放数值，每级额外 15%。"""
         if self.owner_cone:
-            return self.value * (1 + (self.owner_cone.refine_level - 1) * 0.1)
+            return self.value * (1 + (self.owner_cone.refine_level - 1) * 0.15)
         return self.value
 
     def to_dict(self) -> dict:
@@ -105,22 +143,30 @@ class LightConeSkill:
             "value": self.value,
             "target": self.target,
             "duration": self.duration,
-            "chance": self.chance
+            "chance": self.chance,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> "LightConeSkill":
         return cls(**data)
 
+
 # ---------- 光锥 ----------
 class LightCone:
-    def __init__(self, name: str,
-                 base_hp: int = 0, base_atk: int = 0, base_def: int = 0,
-                 hp_bonus: float = 0.0, atk_bonus: float = 0.0, def_bonus: float = 0.0,
-                 skill_description: str = "",
-                 skills: List[LightConeSkill] = None,
-                 active_skill: Optional[dict] = None,
-                 refine_level: int = 1):
+    def __init__(
+        self,
+        name: str,
+        base_hp: int = 0,
+        base_atk: int = 0,
+        base_def: int = 0,
+        hp_bonus: float = 0.0,
+        atk_bonus: float = 0.0,
+        def_bonus: float = 0.0,
+        skill_description: str = "",
+        skills: List[LightConeSkill] = None,
+        active_skill: Optional[dict] = None,
+        refine_level: int = 1,
+    ):
         self.name = name
         self.base_hp = base_hp
         self.base_atk = base_atk
@@ -135,19 +181,53 @@ class LightCone:
         self.active_skill = active_skill
         self.refine_level = refine_level
 
+    def refine(self) -> bool:
+        """将光锥精炼一级。
+        每次精炼使基础属性、加成属性和技能数值乘以 1.15；
+        最大精炼等级 6。返回是否成功。
+        """
+        if self.refine_level >= 6:
+            return False
+        self.refine_level += 1
+        # 按 15% 提升各类数值
+        self.base_hp = int(self.base_hp * 1.15)
+        self.base_atk = int(self.base_atk * 1.15)
+        self.base_def = int(self.base_def * 1.15)
+        self.hp_bonus *= 1.15
+        self.atk_bonus *= 1.15
+        self.def_bonus *= 1.15
+        for skill in self.skills:
+            skill.value *= 1.15
+        if self.active_skill and isinstance(
+            self.active_skill.get("value"), (int, float)
+        ):
+            self.active_skill["value"] *= 1.15
+        return True
+
     def get_stat_modifier(self, base_stats: dict, element=None) -> StatModifier:
-        """计算光锥提供的属性加成（含精炼影响？精炼不影响基础属性）"""
-        hp_add = self.base_hp + int(base_stats.get('base_hp', 0) * self.hp_bonus)
-        atk_add = self.base_atk + int(base_stats.get('base_atk', 0) * self.atk_bonus)
-        def_add = self.base_def + int(base_stats.get('base_def', 0) * self.def_bonus)
+        """计算光锥提供的属性加成，精炼会提升基础与加成属性。
+        每次精炼使基础与百分比加成整体乘以 1.15，最高六级。
+        """
+        factor = 1 + (self.refine_level - 1) * 0.15
+        hp_add = int(
+            (self.base_hp + int(base_stats.get("base_hp", 0) * self.hp_bonus)) * factor
+        )
+        atk_add = int(
+            (self.base_atk + int(base_stats.get("base_atk", 0) * self.atk_bonus))
+            * factor
+        )
+        def_add = int(
+            (self.base_def + int(base_stats.get("base_def", 0) * self.def_bonus))
+            * factor
+        )
         # 可加入元素联动（例如火角色额外加攻）
         if element and element.value == "火":
-            atk_add += int(base_stats.get('base_atk', 0) * 0.15)
+            atk_add += int(base_stats.get("base_atk", 0) * 0.15)
         return StatModifier(hp=hp_add, atk=atk_add, defense=def_add)
 
     def get_skill_value(self, base_value: float) -> float:
-        """根据精炼等级缩放技能数值"""
-        return base_value * (1 + (self.refine_level - 1) * 0.1)
+        """根据精炼等级缩放技能数值，每级额外 15%。"""
+        return base_value * (1 + (self.refine_level - 1) * 0.15)
 
     def to_dict(self) -> dict:
         return {
@@ -161,7 +241,7 @@ class LightCone:
             "skill_description": self.skill_description,
             "skills": [s.to_dict() for s in self.skills],
             "active_skill": self.active_skill,
-            "refine_level": self.refine_level
+            "refine_level": self.refine_level,
         }
 
     @classmethod
@@ -178,13 +258,21 @@ class LightCone:
             skill_description=data.get("skill_description", ""),
             skills=skills,
             active_skill=data.get("active_skill"),
-            refine_level=data.get("refine_level", 1)
+            refine_level=data.get("refine_level", 1),
         )
+
 
 # ---------- 遗器特效（类似奇物）----------
 class RelicSpecialEffect:
-    def __init__(self, trigger: str, effect_type: str, value: float,
-                 target: str = "self", duration: int = 0, chance: float = 1.0):
+    def __init__(
+        self,
+        trigger: str,
+        effect_type: str,
+        value: float,
+        target: str = "self",
+        duration: int = 0,
+        chance: float = 1.0,
+    ):
         self.trigger = trigger
         self.effect_type = effect_type
         self.value = value
@@ -199,12 +287,13 @@ class RelicSpecialEffect:
             "value": self.value,
             "target": self.target,
             "duration": self.duration,
-            "chance": self.chance
+            "chance": self.chance,
         }
 
     @classmethod
     def from_dict(cls, data: dict) -> "RelicSpecialEffect":
         return cls(**data)
+
 
 # ---------- 遗器 ----------
 class Relic:
@@ -233,11 +322,16 @@ class Relic:
         "effect_res": lambda base, lv: base + lv * 0.005,
     }
 
-    def __init__(self, name: str, relic_type: RelicType, set_name: RelicSet = RelicSet.NONE,
-                 main_stat: Optional[StatModifier] = None,
-                 sub_stats: Optional[List[StatModifier]] = None,
-                 level: int = 0,
-                 special_effect: Optional[RelicSpecialEffect] = None):
+    def __init__(
+        self,
+        name: str,
+        relic_type: RelicType,
+        set_name: RelicSet = RelicSet.NONE,
+        main_stat: Optional[StatModifier] = None,
+        sub_stats: Optional[List[StatModifier]] = None,
+        level: int = 0,
+        special_effect: Optional[RelicSpecialEffect] = None,
+    ):
         self.name = name
         self.type = relic_type
         self.set_name = set_name
@@ -265,7 +359,17 @@ class Relic:
     def _grow_main_stat(self):
         """根据主词条类型和等级提升数值"""
         # 找出 main_stat 中哪个属性不为0（假设只有一个主属性）
-        attrs = ['hp', 'atk', 'defense', 'speed', 'crit_rate', 'crit_dmg', 'energy_regen', 'effect_hit', 'effect_res']
+        attrs = [
+            "hp",
+            "atk",
+            "defense",
+            "speed",
+            "crit_rate",
+            "crit_dmg",
+            "energy_regen",
+            "effect_hit",
+            "effect_res",
+        ]
         for attr in attrs:
             val = getattr(self.main_stat, attr)
             if val != 0:
@@ -290,7 +394,17 @@ class Relic:
 
     def _grow_sub_stat(self, stat: StatModifier):
         """强化单个副词条"""
-        attrs = ['hp', 'atk', 'defense', 'speed', 'crit_rate', 'crit_dmg', 'energy_regen', 'effect_hit', 'effect_res']
+        attrs = [
+            "hp",
+            "atk",
+            "defense",
+            "speed",
+            "crit_rate",
+            "crit_dmg",
+            "energy_regen",
+            "effect_hit",
+            "effect_res",
+        ]
         for attr in attrs:
             val = getattr(stat, attr)
             if val != 0:
@@ -329,7 +443,7 @@ class Relic:
                 "crit_dmg": self.main_stat.crit_dmg,
                 "energy_regen": self.main_stat.energy_regen,
                 "effect_hit": self.main_stat.effect_hit,
-                "effect_res": self.main_stat.effect_res
+                "effect_res": self.main_stat.effect_res,
             },
             "sub_stats": [
                 {
@@ -341,11 +455,14 @@ class Relic:
                     "crit_dmg": s.crit_dmg,
                     "energy_regen": s.energy_regen,
                     "effect_hit": s.effect_hit,
-                    "effect_res": s.effect_res
-                } for s in self.sub_stats
+                    "effect_res": s.effect_res,
+                }
+                for s in self.sub_stats
             ],
             "level": self.level,
-            "special_effect": self.special_effect.to_dict() if self.special_effect else None
+            "special_effect": (
+                self.special_effect.to_dict() if self.special_effect else None
+            ),
         }
 
     @classmethod
@@ -364,8 +481,9 @@ class Relic:
             main_stat=main_stat,
             sub_stats=sub_stats,
             level=data.get("level", 0),
-            special_effect=special_effect
+            special_effect=special_effect,
         )
+
 
 # ---------- 装备管理器 ----------
 class EquipmentManager:
@@ -384,12 +502,18 @@ class EquipmentManager:
             "on_weakness_break": [],
             "on_action_value_change": [],
         }
-        self._active_skill_index: Optional[int] = None   # 光锥主动技能在角色技能列表中的索引
+        self._active_skill_index: Optional[int] = (
+            None  # 光锥主动技能在角色技能列表中的索引
+        )
 
     def equip_light_cone(self, light_cone: Optional[LightCone]):
         """装备光锥，同时处理主动技能"""
         # 卸下当前光锥的主动技能
-        if self.light_cone and self.light_cone.active_skill and self._active_skill_index is not None:
+        if (
+            self.light_cone
+            and self.light_cone.active_skill
+            and self._active_skill_index is not None
+        ):
             if 0 <= self._active_skill_index < len(self.character.skills):
                 del self.character.skills[self._active_skill_index]
             self._active_skill_index = None
@@ -410,11 +534,20 @@ class EquipmentManager:
         from models.skill import Skill, SkillType, SkillTarget
         from models.element import Element
         from models.effect import EffectTarget
-        skill_type_map = {"NORMAL": SkillType.NORMAL, "SKILL": SkillType.SKILL,
-                          "ULTIMATE": SkillType.ULTIMATE, "SPECIAL": SkillType.SPECIAL}
-        target_type_map = {"SELF": SkillTarget.SELF, "SINGLE_ENEMY": SkillTarget.SINGLE_ENEMY,
-                           "ALL_ENEMIES": SkillTarget.ALL_ENEMIES, "SINGLE_ALLY": SkillTarget.SINGLE_ALLY,
-                           "ALL_ALLIES": SkillTarget.ALL_ALLIES}
+
+        skill_type_map = {
+            "NORMAL": SkillType.NORMAL,
+            "SKILL": SkillType.SKILL,
+            "ULTIMATE": SkillType.ULTIMATE,
+            "SPECIAL": SkillType.SPECIAL,
+        }
+        target_type_map = {
+            "SELF": SkillTarget.SELF,
+            "SINGLE_ENEMY": SkillTarget.SINGLE_ENEMY,
+            "ALL_ENEMIES": SkillTarget.ALL_ENEMIES,
+            "SINGLE_ALLY": SkillTarget.SINGLE_ALLY,
+            "ALL_ALLIES": SkillTarget.ALL_ALLIES,
+        }
         # 效果处理略，可留空
         return Skill(
             name=data["name"],
@@ -427,7 +560,7 @@ class EquipmentManager:
             cost_energy=data.get("cost_energy", 0),
             skill_point_gain=data.get("skill_point_gain", 0),
             effects=[],
-            target_type=target_type_map[data["target_type"]]
+            target_type=target_type_map[data["target_type"]],
         )
 
     def equip_relic(self, relic: Optional[Relic], slot: int):
@@ -465,7 +598,9 @@ class EquipmentManager:
         # 遗器特殊效果
         for relic in self.relics:
             if relic and relic.special_effect:
-                self.effect_hooks.setdefault(relic.special_effect.trigger, []).append(relic.special_effect)
+                self.effect_hooks.setdefault(relic.special_effect.trigger, []).append(
+                    relic.special_effect
+                )
 
     def get_total_stat_modifier(self) -> StatModifier:
         """计算所有常驻属性加成"""
@@ -473,11 +608,13 @@ class EquipmentManager:
         # 光锥
         if self.light_cone:
             base_stats = {
-                'base_hp': self.character.base_hp,
-                'base_atk': self.character.base_atk,
-                'base_def': self.character.base_def
+                "base_hp": self.character.base_hp,
+                "base_atk": self.character.base_atk,
+                "base_def": self.character.base_def,
             }
-            total += self.light_cone.get_stat_modifier(base_stats, self.character.element)
+            total += self.light_cone.get_stat_modifier(
+                base_stats, self.character.element
+            )
 
         # 遗器主副词条
         for relic in self.relics:
@@ -502,7 +639,7 @@ class EquipmentManager:
         hooks = self.effect_hooks.get(event, [])
         for hook in hooks:
             # 概率判定
-            if hasattr(hook, 'chance') and hook.chance < 1.0:
+            if hasattr(hook, "chance") and hook.chance < 1.0:
                 if random.random() > hook.chance:
                     continue
             # 执行效果
@@ -514,7 +651,9 @@ class EquipmentManager:
     def _apply_effect(self, hook, event: str, *args, **kwargs) -> Optional[str]:
         """根据效果类型执行具体操作，返回消息字符串"""
         # 获取缩放后的值（如果是光锥技能）
-        value = hook.get_scaled_value() if hasattr(hook, 'get_scaled_value') else hook.value
+        value = (
+            hook.get_scaled_value() if hasattr(hook, "get_scaled_value") else hook.value
+        )
 
         # 根据效果类型分发
         if hook.effect_type == "speed_up":
@@ -522,9 +661,15 @@ class EquipmentManager:
             user = args[0] if args else self.character
             if user:
                 from models.effect import Effect, EffectType
-                effect = Effect(f"装备:{hook.effect_type}", EffectType.BUFF, hook.duration, value,
-                                on_apply=lambda c, e: setattr(c, 'speed', c.speed + e.value),
-                                on_remove=lambda c, e: setattr(c, 'speed', c.speed - e.value))
+
+                effect = Effect(
+                    f"装备:{hook.effect_type}",
+                    EffectType.BUFF,
+                    hook.duration,
+                    value,
+                    on_apply=lambda c, e: setattr(c, "speed", c.speed + e.value),
+                    on_remove=lambda c, e: setattr(c, "speed", c.speed - e.value),
+                )
                 user.apply_effect(effect)
                 return f"{user.name} 速度提升 {value}"
         elif hook.effect_type == "dmg_boost":
@@ -532,7 +677,7 @@ class EquipmentManager:
             user = args[0] if args else self.character
             if user:
                 # 可给角色添加一个临时标记
-                setattr(user, 'dmg_boost', value)
+                setattr(user, "dmg_boost", value)
                 # 这里简化，直接返回消息
                 return f"{user.name} 伤害提高 {value*100}%"
         elif hook.effect_type == "def_ignore":
@@ -540,9 +685,15 @@ class EquipmentManager:
             target = args[1] if len(args) > 1 else None
             if target:
                 from models.effect import Effect, EffectType
-                effect = Effect("减防", EffectType.DEBUFF, hook.duration, value,
-                                on_apply=lambda c, e: setattr(c, 'def_ignore', e.value),
-                                on_remove=lambda c, e: setattr(c, 'def_ignore', 0))
+
+                effect = Effect(
+                    "减防",
+                    EffectType.DEBUFF,
+                    hook.duration,
+                    value,
+                    on_apply=lambda c, e: setattr(c, "def_ignore", e.value),
+                    on_remove=lambda c, e: setattr(c, "def_ignore", 0),
+                )
                 target.apply_effect(effect)
                 return f"{target.name} 防御降低 {value*100}%"
         elif hook.effect_type == "energy_regen":
@@ -554,26 +705,30 @@ class EquipmentManager:
         elif hook.effect_type == "skill_point_gain":
             # 回战技点（需要场景引用，此处无法直接访问）
             # 可通过 kwargs 传递场景
-            scene = kwargs.get('scene')
+            scene = kwargs.get("scene")
             if scene:
-                scene.skill_points = min(scene.max_skill_points, scene.skill_points + int(value))
+                scene.skill_points = min(
+                    scene.max_skill_points, scene.skill_points + int(value)
+                )
                 return f"恢复 {int(value)} 战技点"
         elif hook.effect_type == "heal_boost":
             # 治疗量提高（在治疗时使用）
             # 可记录在角色身上，由治疗逻辑读取
             user = args[0] if args else self.character
-            setattr(user, 'heal_boost', value)
+            setattr(user, "heal_boost", value)
         # 可继续添加更多效果类型
 
         return None
 
+
 SET_BONUSES: Dict[RelicSet, List[SetBonus]] = {}
 
-def load_set_bonuses(filepath="config/set_bonuses.json"):
+
+def load_set_bonuses(filepath="assets/config/set_bonuses.json"):
     """从 JSON 加载套装效果"""
     global SET_BONUSES
     try:
-        with open(filepath, 'r', encoding='utf-8') as f:
+        with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
         for set_name_str, bonuses_data in data.items():
             set_name = RelicSet[set_name_str]

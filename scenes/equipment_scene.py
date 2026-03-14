@@ -232,7 +232,7 @@ class EquipmentScene:
                 screen.blit(set_text, (400, y_slot + 10))
 
         tip = self.small_font.render(
-            "←/→ 切换角色  ↑/↓ 选择槽位  Z 更换  X 返回选人  空格 保存并进入关卡",
+            "←/→ 切换角色  ↑/↓ 选择槽位  Z 更换  X 返回选人  B 进入背包  空格 保存并进入关卡",
             True, (180, 180, 180))
         screen.blit(tip, (250, 650))
 

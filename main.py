@@ -16,6 +16,7 @@ from scenes.bag_scene import BagScene
 from scenes.forge_scene import ForgeScene
 from scenes.synthesize_scene import SynthesizeScene
 
+
 class Game:
     def __init__(self):
         pygame.init()
@@ -26,19 +27,19 @@ class Game:
         self.running = True
         self.resource_mgr = ResourceManager()
         self.current_scene = None
-        self.completed_levels = []   # 已完成的关卡ID列表
+        self.completed_levels = []  # 已完成的关卡ID列表
         self.bg_mgr = BackgroundManager()
         self._all_light_cones = None
         self._all_relics = None
         self.bag = Bag()  # 新增背包
-        self.load_bag()   # 加载背包存档
-        load_set_bonuses()
+        self.load_bag()  # 加载背包存档
+        load_set_bonuses("assets/config/set_bonuses.json")
         try:
             icon = pygame.image.load("assets/icon.ico")  # 根据你的实际路径修改
             pygame.display.set_icon(icon)
         except FileNotFoundError:
             print("null icon")
-        self.load_progress()          # 加载关卡进度
+        self.load_progress()  # 加载关卡进度
         self.goto_menu()
 
     def load_bag(self):
@@ -73,6 +74,7 @@ class Game:
 
     def goto_battle_result(self, result, team, stats):
         from scenes.battle_result_scene import BattleResultScene
+
         self.current_scene = BattleResultScene(self, result, team, stats)
 
     # ---------- 存档相关 ----------
@@ -96,7 +98,7 @@ class Game:
         """从存档加载关卡进度"""
         if os.path.exists(self.SAVE_FILE):
             try:
-                with open(self.SAVE_FILE, 'r', encoding='utf-8') as f:
+                with open(self.SAVE_FILE, "r", encoding="utf-8") as f:
                     save_data = json.load(f)
                 if isinstance(save_data, dict) and "completed_levels" in save_data:
                     self.completed_levels = save_data["completed_levels"]
@@ -110,7 +112,7 @@ class Game:
         save_data = {}
         if os.path.exists(self.SAVE_FILE):
             try:
-                with open(self.SAVE_FILE, 'r', encoding='utf-8') as f:
+                with open(self.SAVE_FILE, "r", encoding="utf-8") as f:
                     save_data = json.load(f)
             except:
                 pass
@@ -120,7 +122,7 @@ class Game:
         else:
             save_data["completed_levels"] = self.completed_levels
         try:
-            with open(self.SAVE_FILE, 'w', encoding='utf-8') as f:
+            with open(self.SAVE_FILE, "w", encoding="utf-8") as f:
                 json.dump(save_data, f, ensure_ascii=False, indent=2)
         except Exception as e:
             print(f"保存进度失败：{e}")
@@ -138,7 +140,7 @@ class Game:
         save_data = {}
         if os.path.exists(self.SAVE_FILE):
             try:
-                with open(self.SAVE_FILE, 'r', encoding='utf-8') as f:
+                with open(self.SAVE_FILE, "r", encoding="utf-8") as f:
                     save_data = json.load(f)
             except:
                 pass
@@ -148,7 +150,7 @@ class Game:
             save_data["team"] = team_data
             save_data["completed_levels"] = self.completed_levels
         try:
-            with open(self.SAVE_FILE, 'w', encoding='utf-8') as f:
+            with open(self.SAVE_FILE, "w", encoding="utf-8") as f:
                 json.dump(save_data, f, ensure_ascii=False, indent=2)
             print("队伍状态已保存")
         except Exception as e:
@@ -159,7 +161,7 @@ class Game:
         if not os.path.exists(self.SAVE_FILE):
             return False
         try:
-            with open(self.SAVE_FILE, 'r', encoding='utf-8') as f:
+            with open(self.SAVE_FILE, "r", encoding="utf-8") as f:
                 save_data = json.load(f)
         except:
             return False
@@ -186,7 +188,9 @@ class Game:
                 if "level" in char_data:
                     char.level = char_data["level"]
                     char.exp = char_data.get("exp", 0)
-                    char.max_exp = char_data.get("max_exp", char._calc_exp_for_next_level(char.level))
+                    char.max_exp = char_data.get(
+                        "max_exp", char._calc_exp_for_next_level(char.level)
+                    )
                     char.base_hp = char_data.get("base_hp", char.base_hp)
                     char.base_atk = char_data.get("base_atk", char.base_atk)
                     char.base_def = char_data.get("base_def", char.base_def)
@@ -215,14 +219,18 @@ class Game:
         if self._all_light_cones is None:
             from utils.config_loader import load_all_light_cones
             from models.equipment import LightCone
+
             data = load_all_light_cones()
-            self._all_light_cones = [LightCone.from_dict(info) for info in data.values()]
+            self._all_light_cones = [
+                LightCone.from_dict(info) for info in data.values()
+            ]
         return self._all_light_cones
 
     def _get_all_relics(self):
         if self._all_relics is None:
             from utils.config_loader import load_all_relics
             from models.equipment import Relic
+
             data = load_all_relics()
             self._all_relics = [Relic.from_dict(info) for info in data.values()]
         return self._all_relics
@@ -243,6 +251,7 @@ class Game:
         pygame.quit()
         self.save_bag()
         sys.exit()
+
 
 if __name__ == "__main__":
     game = Game()
